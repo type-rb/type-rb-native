@@ -1,5 +1,11 @@
 # TypeRB Native
 
+Current Native development and performance measurements are published by
+[type-rb/type-rb](https://github.com/type-rb/type-rb). See the
+[capability map](https://type-rb.github.io/capabilities/),
+[benchmark overview](https://type-rb.github.io/benchmarks/) and
+[application workloads](https://type-rb.github.io/benchmarks/application/).
+
 > [!NOTE]
 > TypeRB Native is in active development toward production use. Language and
 > package coverage is incomplete, and current development builds do not yet

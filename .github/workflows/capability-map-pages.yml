@@ -5,10 +5,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-  workflow_run:
-    workflows: [Daily performance snapshot, Weekly language comparison, Representative performance snapshot]
-    types: [completed]
-    branches: [main]
 
 permissions:
   contents: read
@@ -39,35 +35,8 @@ jobs:
           node tools/benchmark-pages-data.mjs --check
           node tools/benchmark-pages-check.mjs
 
-      - name: Compose the latest daily data without committing generated measurements
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
-          TRIGGER_WORKFLOW: ${{ github.event.workflow_run.name }}
-          TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: |
-          event_run="$TRIGGER_RUN_ID"
-          if test "$TRIGGER_WORKFLOW" != "Daily performance snapshot"; then export TRIGGER_RUN_ID=; fi
-          python3 tools/daily-performance/state.py restore --state "$RUNNER_TEMP/daily-state.json"
-          python3 tools/daily-performance/state.py site --state "$RUNNER_TEMP/daily-state.json" \
-            --output docs/capabilities/benchmarks/daily-state.json
-          export TRIGGER_RUN_ID=
-          if test "$TRIGGER_WORKFLOW" = "Weekly language comparison"; then export TRIGGER_RUN_ID="$event_run"; fi
-          python3 tools/daily-performance/state.py restore --tier weekly --state "$RUNNER_TEMP/weekly-state.json" || \
-            python3 tools/weekly-performance/pages-fallback.py "$RUNNER_TEMP/weekly-state.json"
-          python3 tools/daily-performance/state.py site --tier weekly --state "$RUNNER_TEMP/weekly-state.json" \
-            --output docs/capabilities/benchmarks/weekly-state.json
-
-      - name: Compose representative coverage without running benchmarks
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TRIGGER_RUN_ID: ${{ github.event.workflow_run.name == 'Representative performance snapshot' && github.event.workflow_run.id || '' }}
-          TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          TRIGGER_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          python3 tools/representative-performance/publication.py restore --state "$RUNNER_TEMP/representative-state.json"
-          python3 tools/representative-performance/publication.py site --state "$RUNNER_TEMP/representative-state.json" \
-            --output docs/capabilities/benchmarks/representative-state.json
+      - name: Preserve archived report data and redirect the original pages
+        run: python3 tools/native-pages-redirects.py docs/capabilities
 
       - name: Upload the GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
@@ -75,9 +44,6 @@ jobs:
           path: docs/capabilities
 
   deploy:
-    # PR verification belongs to the required documentation authority. A main push
-    # refreshes freshness metadata, while daily completion refreshes measurements.
-    # Neither event compiles a program or reruns a benchmark here.
     needs: verify
     runs-on: ubuntu-latest
     permissions:
